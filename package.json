@@ -1,0 +1,15 @@
+{
+  "name": "license-selector",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local, offline tool for choosing an open source license: guided wizard, full catalogue, compatibility matrix and LICENSE file generator.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "check": "node tools/check.mjs",
+    "refresh-texts": "node tools/refresh-texts.mjs"
+  },
+  "author": "Gabi Dombrowski",
+  "license": "MIT"
+}

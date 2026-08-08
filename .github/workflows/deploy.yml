@@ -1,0 +1,58 @@
+# Deploys the static site over SSH to the target defined in GitHub Secrets.
+#
+# There is no build step: the app is plain HTML, CSS and JS with no
+# dependencies, so this stages the web files into dist/ and rsyncs that.
+#
+# Every deployment detail lives in repository secrets, so nothing about the
+# target is committed here (Settings → Secrets and variables → Actions):
+#   SERVER_HOST     hostname to deploy to
+#   SERVER_USER     SSH user
+#   SERVER_SSH_KEY  private key that user accepts
+#   APP_PATH        absolute path of the target directory on the server
+#
+# The app needs no base-URL configuration: every asset path is relative and
+# routing is hash-based, so it works unchanged at whatever path APP_PATH
+# points at, including a subdirectory.
+#
+# Runs on every push to main, or manually from the Actions tab.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify the data files are consistent
+        run: node tools/check.mjs
+
+      - name: Stage the web files
+        run: |
+          mkdir -p dist
+          cp index.html LICENSE dist/
+          cp -r assets data dist/
+
+      - name: Deploy dist/ over SSH
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          HOST: ${{ secrets.SERVER_HOST }}
+          USER: ${{ secrets.SERVER_USER }}
+          APP_PATH: ${{ secrets.APP_PATH }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key "$USER@$HOST" "mkdir -p '$APP_PATH'"
+          rsync -az --delete -e "ssh -i ~/.ssh/deploy_key" dist/ "$USER@$HOST:$APP_PATH/"
