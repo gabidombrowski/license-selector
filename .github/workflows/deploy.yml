@@ -43,6 +43,24 @@ jobs:
           cp index.html LICENSE dist/
           cp -r assets data dist/
 
+      # Without this the deploy step fails with a bare exit code and no clue why.
+      - name: Check the deployment secrets are set
+        env:
+          HOST: ${{ secrets.SERVER_HOST }}
+          USER: ${{ secrets.SERVER_USER }}
+          KEY: ${{ secrets.SERVER_SSH_KEY }}
+          APP_PATH: ${{ secrets.APP_PATH }}
+        run: |
+          missing=""
+          [ -n "$HOST" ]     || missing="$missing SERVER_HOST"
+          [ -n "$USER" ]     || missing="$missing SERVER_USER"
+          [ -n "$KEY" ]      || missing="$missing SERVER_SSH_KEY"
+          [ -n "$APP_PATH" ] || missing="$missing APP_PATH"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing — add them under Settings → Secrets and variables → Actions, then re-run this workflow."
+            exit 1
+          fi
+
       - name: Deploy dist/ over SSH
         env:
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
